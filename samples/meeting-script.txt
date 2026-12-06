@@ -1,0 +1,6 @@
+af_heart: Welcome everyone. Today we will finalise the launch plan for the new website.
+am_adam: Thanks Sarah. The launch date is next Friday, so we need everything ready by Thursday.
+af_heart: The marketing team will prepare the announcement post, and I will send the final prices to the team by Wednesday.
+am_adam: Good. I will update the pricing page and fix the checkout bug before we go live.
+af_heart: We also need to review the homepage design. The budget for ads is five thousand rupees for the first month.
+am_adam: Agreed. We will meet again on Monday to check progress, and I will share the test link tomorrow.

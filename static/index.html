@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free Meeting Notes</title>
+<style>
+  :root{--bg:#0f1115;--card:#1a1d24;--card2:#22262f;--text:#eef1f6;--muted:#9aa3b2;
+  --accent:#22c55e;--accent2:#16a34a;--border:#2c313d;--radius:12px}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  header{padding:22px 28px;border-bottom:1px solid var(--border);
+    display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+  header h1{margin:0;font-size:22px}
+  header h1 span{color:var(--accent)}
+  header p{margin:4px 0 0;color:var(--muted);font-size:14px}
+  .pill{background:#12351f;color:#4ade80;border:1px solid #1f5c33;
+    padding:5px 12px;border-radius:999px;font-size:12px;font-weight:600}
+  main{max-width:1100px;margin:0 auto;padding:24px 20px 60px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:20px}
+  .drop{display:block;border:2px dashed #3a4152;border-radius:var(--radius);padding:34px 20px;
+    text-align:center;color:var(--muted);cursor:pointer}
+  .drop:hover,.drop.over{border-color:var(--accent);color:var(--text)}
+  .drop input{display:none}
+  .btn{background:var(--accent);color:#04160a;border:0;border-radius:8px;
+    padding:10px 18px;font-weight:700;cursor:pointer;font-size:14px}
+  .btn:hover{background:var(--accent2);color:#fff}
+  .btn.ghost{background:var(--card2);color:var(--text);border:1px solid var(--border);font-weight:600}
+  .btn.small{padding:6px 12px;font-size:13px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .row input[type=text],.row select{flex:1;min-width:180px;background:var(--card2);
+    color:var(--text);border:1px solid var(--border);border-radius:8px;padding:10px 12px}
+  #status{color:var(--muted);margin-top:10px;min-height:20px}
+  .meeting{padding:14px 16px;border:1px solid var(--border);border-radius:10px;
+    margin-bottom:10px;cursor:pointer;background:var(--card2)}
+  .meeting:hover{border-color:var(--accent)}
+  .meeting b{font-size:16px}
+  .meeting .meta{color:var(--muted);font-size:13px;margin-top:4px}
+  .turn{margin-bottom:14px;line-height:1.55}
+  .turn .who{color:var(--accent);font-weight:700}
+  .turn .ts{color:var(--muted);font-size:12px;margin-right:8px}
+  .tag{display:inline-block;background:#12351f;color:#4ade80;border-radius:6px;
+    padding:2px 8px;font-size:12px;margin:2px 4px 2px 0}
+  .actions li{margin-bottom:6px}
+  .hidden{display:none}
+  h2{margin-top:0}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  @media(max-width:760px){.grid{grid-template-columns:1fr}}
+  pre{white-space:pre-wrap;word-break:break-word}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Free <span>Meeting Notes</span></h1>
+  <p>Upload a meeting &rarr; transcript, summary &amp; action items. 100% local, 100% free.</p></div>
+  <span class="pill">NO ACCOUNT &middot; NO UPLOAD TO THE CLOUD</span>
+</header>
+<main>
+  <div class="card">
+    <h2>New meeting</h2>
+    <label class="drop" id="drop">
+      <b>Drop an audio or video file here</b> or click to choose<br>
+      <small>MP3, WAV, M4A, MP4, WebM, MOV &middot; transcribed on your computer</small>
+      <input type="file" id="file" accept="audio/*,video/*">
+    </label>
+    <div class="row" style="margin-top:12px">
+      <input type="text" id="title" placeholder="Meeting title (optional)">
+      <select id="model"><option value="tiny">tiny &mdash; fastest</option>
+        <option value="base">base &mdash; more accurate</option>
+        <option value="small">small &mdash; most accurate</option></select>
+      <button class="btn" id="uploadBtn">Transcribe meeting</button>
+    </div>
+    <div id="status"></div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <input type="text" id="search" placeholder="Search meetings &hellip;">
+      <button class="btn ghost" id="refreshBtn">Refresh</button>
+    </div>
+    <div id="list" style="margin-top:16px"></div>
+  </div>
+
+  <div class="card hidden" id="detail"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const fmt=s=>{s=Math.max(0,Math.round(s));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+async function load(q){
+  const r=await fetch('/api/meetings'+(q?'?q='+encodeURIComponent(q):''));
+  const d=await r.json();
+  $('list').innerHTML=d.meetings.length?d.meetings.map(m=>
+    `<div class="meeting" onclick="show('${m.id}')">
+      <b>${esc(m.title)}</b>
+      <div class="meta">${m.duration.toFixed(0)}s &middot; ${m.words} words &middot; ${m.language} &middot; ${new Date(m.created_at*1000).toLocaleString()}</div>
+      <div class="meta">${esc(m.preview||'')}</div>
+    </div>`).join(''):'<p style="color:var(--muted)">No meetings yet — upload one above.</p>';
+}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function show(id){
+  const r=await fetch('/api/meetings/'+id); const m=await r.json();
+  const n=m.notes;
+  $('detail').classList.remove('hidden');
+  $('detail').innerHTML=`
+    <div class="row"><h2 style="flex:1">${esc(m.title)}</h2>
+    <button class="btn ghost small" onclick="delMeeting('${m.id}')">Delete</button></div>
+    <p style="color:var(--muted)">${m.duration.toFixed(0)}s &middot; ${n.stats.words} words &middot; ${n.stats.wpm} wpm &middot; ${n.stats.turns} speaker turns &middot; summary by ${esc(n.engine)}</p>
+    <div class="grid"><div><h3>Summary</h3><p>${esc(n.summary)||'—'}</p>
+      <h3>Key points</h3><ul>${n.key_points.map(p=>`<li>${esc(p)}</li>`).join('')||'<li>—</li>'}</ul>
+      <h3>Action items</h3><ul class="actions">${n.action_items.map(a=>`<li><input type="checkbox"> ${esc(a.text)}${a.deadline?` <span class="tag">by ${esc(a.deadline)}</span>`:''}</li>`).join('')||'<li>None detected.</li>'}</ul></div>
+    <div><h3>Transcript</h3>${n.turns.map(t=>`<div class="turn"><span class="ts">${fmt(t.start)}</span><span class="who">${esc(t.speaker)}</span><br>${esc(t.text)}</div>`).join('')}</div></div>
+    <h3>Export</h3><div class="row">
+      ${['txt','srt','vtt','md','pdf'].map(f=>`<a class="btn ghost small" style="text-decoration:none" href="/api/meetings/${m.id}/export?fmt=${f}">${f.toUpperCase()}</a>`).join('')}
+    </div>`;
+  $('detail').scrollIntoView({behavior:'smooth'});
+}
+async function delMeeting(id){if(!confirm('Delete this meeting?'))return;
+  await fetch('/api/meetings/'+id,{method:'DELETE'});$('detail').classList.add('hidden');load();}
+$('refreshBtn').onclick=()=>load($('search').value);
+$('search').oninput=e=>load(e.target.value);
+const drop=$('drop');
+drop.onclick=()=>$('file').click();
+['dragover','dragenter'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>{$('file').files=e.dataTransfer.files});
+$('uploadBtn').onclick=async()=>{
+  const f=$('file').files[0]; if(!f){$('status').textContent='Choose a file first.';return;}
+  $('status').textContent='Transcribing… this runs locally, usually faster than the meeting itself.';
+  const fd=new FormData(); fd.append('file',f);
+  const t=$('title').value; if(t)fd.append('title',t);
+  fd.append('model',$('model').value);
+  const r=await fetch('/api/meetings',{method:'POST',body:fd});
+  if(!r.ok){const e=await r.json().catch(()=>({}));$('status').textContent='Failed: '+(e.detail||r.status);return;}
+  const d=await r.json();
+  $('status').textContent=`Done — ${d.notes.stats.words} words, ${d.notes.action_items.length} action items.`;
+  load(); show(d.id);
+};
+load();
+if(location.hash.startsWith('#meeting-')) show(location.hash.slice(9));
+</script>
+</body>
+</html>
